@@ -6,8 +6,8 @@
 // per-tile quality deviations from the position average.
 
 use super::{
-    approx_text_width, render_centered_title, scaled_chart_width, svg_footer, svg_header, svg_line,
-    svg_rect_filled, svg_text, ChartColor, CHART_HEIGHT,
+    approx_text_width, can_merge_rect, render_centered_title, scaled_chart_width, svg_footer,
+    svg_header, svg_line, svg_rect_filled, svg_text, ChartColor, CHART_HEIGHT,
 };
 
 /// Parameters for drawing a tile heatmap.
@@ -246,17 +246,24 @@ pub fn render_tile_graph(params: &TileGraphData) -> String {
     //   positive deviation maps toward blue
     let color_max = params.color_scale_max;
     for tile in 0..num_tiles {
-        for base in 0..num_bases {
-            // TileGraph.getColour: gradient.getColor(0-tileBaseMeans[tile][base], 0, error)
-            let deviation = params.tile_base_means[tile][base];
-            let color_value = -deviation; // 0 - deviation
-            let color = gradient.get_color(color_value, 0.0, color_max);
+        let y = get_y((tile + 1) as f64);
+        let cell_height = get_y(tile as f64) - y;
+        let merge = can_merge_rect(base_width as i32, cell_height as i32);
+        let mut colors = params.tile_base_means[tile][..num_bases]
+            .iter()
+            .map(|&value| gradient.get_color(-value, 0.0, color_max))
+            .peekable();
 
-            let x = x_offset + base_width * base as f64;
-            // y = getY(tile+1), height = getY(tile) - getY(tile+1)
-            let y = get_y((tile + 1) as f64);
-            let cell_height = get_y(tile as f64) - y;
-            svg.push_str(&svg_rect_filled(x, y, base_width, cell_height, &color));
+        // Emit the runs that the SVG compactor would build later. This also
+        // saves the PNG renderer from parsing one rectangle per cell.
+        let mut x = x_offset;
+        while let Some(color) = colors.next() {
+            let mut width = base_width;
+            while merge && colors.next_if_eq(&color).is_some() {
+                width += base_width;
+            }
+            svg.push_str(&svg_rect_filled(x, y, width, cell_height, &color));
+            x += width;
         }
     }
 

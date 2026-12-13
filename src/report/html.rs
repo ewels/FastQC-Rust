@@ -307,8 +307,7 @@ fn rle_merge_rects(svg: &mut String) {
             let x: i32 = extract_attr(tag, "x").parse().unwrap_or(0);
             let y: i32 = extract_attr(tag, "y").parse().unwrap_or(0);
 
-            // Skip large background rects
-            if w <= 100 && h <= 100 {
+            if crate::report::charts::can_merge_rect(w, h) {
                 rects.push(RectInfo {
                     x,
                     y,

@@ -3,7 +3,7 @@ pub mod quality_boxplot;
 pub mod tile_graph;
 
 /// A simple RGB color struct used across all chart types.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChartColor {
     pub r: u8,
     pub g: u8,
@@ -136,6 +136,11 @@ pub fn svg_line(
         color.to_rgb_string(),
         stroke_width as i32
     )
+}
+
+/// The SVG compactor leaves large background rectangles alone.
+pub(super) fn can_merge_rect(width: i32, height: i32) -> bool {
+    width <= 100 && height <= 100
 }
 
 /// Emit an SVG filled rectangle.
@@ -569,5 +574,50 @@ mod tests {
         assert!(svg.starts_with("<?xml version"));
         assert!(svg.contains("</svg>"));
         assert!(svg.contains("Quality per tile"));
+    }
+
+    #[test]
+    fn test_tile_graph_merges_runs_by_color_within_each_row() {
+        use crate::report::charts::tile_graph::{render_tile_graph, TileGraphData};
+
+        // Ten columns of width 75. The first four values map to the same
+        // color. The last two runs include a single cell and the row end.
+        let svg = render_tile_graph(&TileGraphData {
+            x_labels: (1..=10).map(|i| i.to_string()).collect(),
+            tiles: (1000..1010).collect(),
+            tile_base_means: vec![vec![0., 0.1, 0., 0., -3., 0., 0., 0., 0., 0.]; 10],
+            color_scale_max: 5.0,
+        });
+
+        assert_eq!(svg.matches("<rect ").count(), 1 + 3 * 10); // plus the background
+
+        // Expand the first four cells as the old renderer did. The saved SVG
+        // and the rasterised image must be identical either way.
+        let blue = ChartColor::new(0, 0, 200);
+        let run = svg_rect_filled(37.0, 508.0, 300.0, 52.0, &blue);
+        let cells: String = (0..4)
+            .map(|i| svg_rect_filled(37.0 + i as f64 * 75.0, 508.0, 75.0, 52.0, &blue))
+            .collect();
+        assert!(svg.contains(&run));
+        let expanded = svg.replacen(&run, &cells, 1);
+
+        use crate::report::html::java_svg;
+        assert_eq!(java_svg(&svg), java_svg(&expanded));
+        assert_eq!(svg_to_png(&svg).unwrap(), svg_to_png(&expanded).unwrap());
+    }
+
+    #[test]
+    fn test_tile_graph_keeps_large_cells_separate() {
+        use crate::report::charts::tile_graph::{render_tile_graph, TileGraphData};
+
+        for (rows, cols) in [(5, 10), (10, 7)] {
+            let svg = render_tile_graph(&TileGraphData {
+                x_labels: (1..=cols).map(|i| i.to_string()).collect(),
+                tiles: (0..rows as i32).collect(),
+                tile_base_means: vec![vec![0.0; cols]; rows],
+                color_scale_max: 5.0,
+            });
+            assert_eq!(svg.matches("<rect ").count(), 1 + rows * cols);
+        }
     }
 }
