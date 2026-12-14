@@ -121,10 +121,10 @@ impl PerSequenceGCContent {
         let mut first_mode: usize = 0;
         let mut mode_count: f64 = 0.0;
 
-        for i in 0..101 {
-            total_count += self.gc_distribution[i];
-            if self.gc_distribution[i] > mode_count {
-                mode_count = self.gc_distribution[i];
+        for (i, &v) in self.gc_distribution.iter().enumerate() {
+            total_count += v;
+            if v > mode_count {
+                mode_count = v;
                 first_mode = i;
             }
         }
@@ -173,8 +173,8 @@ impl PerSequenceGCContent {
 
         // Calculate standard deviation
         let mut stdev: f64 = 0.0;
-        for i in 0..101 {
-            stdev += (i as f64 - mode).powi(2) * self.gc_distribution[i];
+        for (i, &v) in self.gc_distribution.iter().enumerate() {
+            stdev += (i as f64 - mode).powi(2) * v;
         }
         // Divides by totalCount-1 (Bessel's correction)
         stdev /= total_count - 1.0;
@@ -321,13 +321,8 @@ impl QCModule for PerSequenceGCContent {
         // Header line with #GC Content\tCount
         writeln!(writer, "#GC Content\tCount")?;
         // Always output all 101 rows (0-100)
-        for i in 0..101 {
-            writeln!(
-                writer,
-                "{}\t{}",
-                i,
-                java_format_double(self.gc_distribution[i])
-            )?;
+        for (i, &v) in self.gc_distribution.iter().enumerate() {
+            writeln!(writer, "{}\t{}", i, java_format_double(v))?;
         }
         Ok(())
     }

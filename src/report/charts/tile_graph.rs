@@ -245,11 +245,11 @@ pub fn render_tile_graph(params: &TileGraphData) -> String {
     // - So deviation=0 maps to the middle (green), negative deviation maps toward red,
     //   positive deviation maps toward blue
     let color_max = params.color_scale_max;
-    for tile in 0..num_tiles {
+    for (tile, base_means) in params.tile_base_means.iter().enumerate().take(num_tiles) {
         let y = get_y((tile + 1) as f64);
         let cell_height = get_y(tile as f64) - y;
         let merge = can_merge_rect(base_width as i32, cell_height as i32);
-        let mut colors = params.tile_base_means[tile][..num_bases]
+        let mut colors = base_means[..num_bases]
             .iter()
             .map(|&value| gradient.get_color(-value, 0.0, color_max))
             .peekable();

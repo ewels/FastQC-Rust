@@ -79,8 +79,8 @@ impl SequenceLengthDistribution {
         let mut min_len: Option<usize> = None;
 
         // Find min and max lengths
-        for i in 0..self.length_counts.len() {
-            if self.length_counts[i] > 0 {
+        for (i, &n) in self.length_counts.iter().enumerate() {
+            if n > 0 {
                 if min_len.is_none() {
                     min_len = Some(i);
                 }

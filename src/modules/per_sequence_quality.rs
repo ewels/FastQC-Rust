@@ -50,8 +50,8 @@ impl PerSequenceQualityScores {
         // Find the range of scores with non-zero counts
         let mut range_start: Option<usize> = None;
         let mut range_end: usize = 0;
-        for i in 0..MAX_QUALITY_SCORE {
-            if self.average_score_counts[i] > 0 {
+        for (i, &n) in self.average_score_counts.iter().enumerate() {
+            if n > 0 {
                 if range_start.is_none() {
                     range_start = Some(i);
                 }

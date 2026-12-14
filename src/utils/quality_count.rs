@@ -49,22 +49,18 @@ impl QualityCount {
 
     /// Lowest ASCII character with a non-zero count.
     pub fn get_min_char(&self) -> Option<u8> {
-        for i in 0..self.actual_counts.len() {
-            if self.actual_counts[i] > 0 {
-                return Some(i as u8);
-            }
-        }
-        None
+        self.actual_counts
+            .iter()
+            .position(|&n| n > 0)
+            .map(|i| i as u8)
     }
 
     /// Highest ASCII character with a non-zero count.
     pub fn get_max_char(&self) -> Option<u8> {
-        for i in (0..self.actual_counts.len()).rev() {
-            if self.actual_counts[i] > 0 {
-                return Some(i as u8);
-            }
-        }
-        None
+        self.actual_counts
+            .iter()
+            .rposition(|&n| n > 0)
+            .map(|i| i as u8)
     }
 
     /// Weighted mean quality score (offset-adjusted).
@@ -77,9 +73,9 @@ impl QualityCount {
         let mut count: u64 = 0;
         let off = offset as usize;
 
-        for i in off..self.actual_counts.len() {
-            total += self.actual_counts[i] * (i - off) as u64;
-            count += self.actual_counts[i];
+        for (i, &n) in self.actual_counts.iter().enumerate().skip(off) {
+            total += n * (i - off) as u64;
+            count += n;
         }
 
         // JAVA COMPAT: Java returns ((double)total)/count which is NaN when count == 0.
@@ -102,8 +98,8 @@ impl QualityCount {
         let off = offset as usize;
         let mut count: u64 = 0;
 
-        for i in off..self.actual_counts.len() {
-            count += self.actual_counts[i];
+        for (i, &n) in self.actual_counts.iter().enumerate().skip(off) {
+            count += n;
             if count >= threshold {
                 // JAVA COMPAT: Java returns `(char)(i - offset)` cast to double.
                 // The char-to-double cast in Java just gives the numeric value.
