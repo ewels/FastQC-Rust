@@ -308,8 +308,7 @@ impl KmerContent {
         let mut series_names: Vec<String> = Vec::with_capacity(num_series);
         let mut max_y: f64 = 0.0;
 
-        for k in 0..num_series {
-            let kmer = &computed.enriched_kmers[k];
+        for kmer in computed.enriched_kmers.iter().take(num_series) {
             let values: Vec<f64> = kmer.obs_exp_per_group.iter().map(|&v| v as f64).collect();
             for &v in &values {
                 if v > max_y {

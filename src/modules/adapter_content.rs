@@ -374,12 +374,8 @@ impl QCModule for AdapterContent {
         // One row per base group, columns are Position then each adapter's enrichment
         for (row, x_label) in computed.x_labels.iter().enumerate() {
             write!(writer, "{}", x_label)?;
-            for a in 0..self.adapters.len() {
-                write!(
-                    writer,
-                    "\t{}",
-                    java_format_double(computed.enrichments[a][row])
-                )?;
+            for enrichment in computed.enrichments.iter().take(self.adapters.len()) {
+                write!(writer, "\t{}", java_format_double(enrichment[row]))?;
             }
             writeln!(writer)?;
         }

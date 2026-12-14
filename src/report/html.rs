@@ -307,8 +307,7 @@ fn rle_merge_rects(svg: &mut String) {
             let x: i32 = extract_attr(tag, "x").parse().unwrap_or(0);
             let y: i32 = extract_attr(tag, "y").parse().unwrap_or(0);
 
-            // Skip large background rects
-            if w <= 100 && h <= 100 {
+            if crate::report::charts::can_merge_rect(w, h) {
                 rects.push(RectInfo {
                     x,
                     y,
@@ -330,6 +329,8 @@ fn rle_merge_rects(svg: &mut String) {
     while i < rects.len() {
         let mut run_end = i + 1;
         while run_end < rects.len()
+            // Never merge across a skipped rectangle or another element.
+            && rects[run_end].start == skip_trailing_newlines(svg, rects[run_end - 1].end)
             && rects[run_end].y == rects[i].y
             && rects[run_end].height == rects[i].height
             && rects[run_end].fill == rects[i].fill
@@ -460,6 +461,21 @@ pub fn format_java_date(dt: &chrono::DateTime<Local>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_merge_keeps_intervening_wide_rects() {
+        // Short rows can share the same rounded y. Two small cells may look
+        // adjacent after filtering out the wide runs between them.
+        let cell = |x, w| {
+            format!(
+                "<rect width=\"{w}\" height=\"0\" x=\"{x}\" y=\"560\" fill=\"rgb(0,0,200)\"/>\n"
+            )
+        };
+        let input = [cell(75, 75), cell(150, 600), cell(0, 150), cell(150, 75)].concat();
+        let mut svg = input.clone();
+        rle_merge_rects(&mut svg);
+        assert_eq!(svg, input);
+    }
 
     #[test]
     fn test_escape() {

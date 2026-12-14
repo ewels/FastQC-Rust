@@ -85,11 +85,11 @@ impl PerBaseQualityScores {
 
         // Java loop is `for (int i=minbp-1;i<maxbp;i++)` where minbp
         // is 1-based. Our min_base is 0-based, so we iterate min_base..=max_base.
-        for i in min_base..=max_base {
+        for qc in &self.quality_counts[min_base..=max_base] {
             // Only include positions with >100 counts for percentile calculation
-            if self.quality_counts[i].get_total_count() > 100 {
+            if qc.get_total_count() > 100 {
                 count += 1;
-                total += self.quality_counts[i].get_percentile(offset, percentile);
+                total += qc.get_percentile(offset, percentile);
             }
         }
 
@@ -106,11 +106,11 @@ impl PerBaseQualityScores {
         let mut count = 0;
         let mut total = 0.0;
 
-        for i in min_base..=max_base {
+        for qc in &self.quality_counts[min_base..=max_base] {
             // getMean includes positions with >0 counts (not >100 like percentile)
-            if self.quality_counts[i].get_total_count() > 0 {
+            if qc.get_total_count() > 0 {
                 count += 1;
-                total += self.quality_counts[i].get_mean(offset);
+                total += qc.get_mean(offset);
             }
         }
 

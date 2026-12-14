@@ -215,9 +215,9 @@ pub fn render_quality_boxplot(params: &QualityBoxPlotData) -> String {
     if num_positions >= 2 {
         let mut prev_x = 0i32;
         let mut prev_y = 0i32;
-        for i in 0..num_positions {
+        for (i, &mean) in params.means.iter().enumerate() {
             let x = (half_bw + layout.x_offset + (base_width * i as f64)) as i32;
-            let y = layout.get_y(params.means[i]) as i32;
+            let y = layout.get_y(mean) as i32;
             if i > 0 {
                 svg.push_str(&format!(
                     "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"{}\" stroke-width=\"1\"/>\n",

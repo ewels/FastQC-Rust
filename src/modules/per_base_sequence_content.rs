@@ -53,8 +53,7 @@ impl PerBaseSequenceContent {
             // Java iterates `for (int bp=groups[i].lowerCount()-1;bp<groups[i].upperCount();bp++)`
             // which is 0-based lowerCount-1 to upperCount-1 inclusive. Our lower_count/upper_count
             // are already 0-based.
-            for bp in group.lower_count..=group.upper_count {
-                let c = &self.counts[bp];
+            for c in &self.counts[group.lower_count..=group.upper_count] {
                 a_count += c[IDX_A];
                 c_count += c[IDX_C];
                 g_count += c[IDX_G];
