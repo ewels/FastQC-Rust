@@ -95,9 +95,14 @@ fn minify_svg(svg: &str) -> String {
             continue;
         }
 
-        // Inject CSS and max-width into the <svg> tag
-        if t.starts_with("<svg ") {
-            out.push_str(&t.replacen("<svg ", "<svg style=\"max-width:100%\" ", 1));
+        // Without a viewBox, a narrower viewport clips the drawing instead of
+        // scaling it. Keep the original width so small charts don't stretch.
+        if let Some(attrs) = t.strip_prefix("<svg ") {
+            let width = extract_attr(attrs, "width");
+            let height = extract_attr(attrs, "height");
+            out.push_str(&format!(
+                r#"<svg style="max-width:100%;height:auto" viewBox="0 0 {width} {height}" {attrs}"#
+            ));
             out.push('\n');
             out.push_str(
                 "<style>\
@@ -461,6 +466,22 @@ pub fn format_java_date(dt: &chrono::DateTime<Local>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_inline_charts_scale_to_fit() {
+        for (width, height) in [(800, 600), (1500, 500)] {
+            let header = crate::report::charts::svg_header(width as f64, height as f64);
+            let svg = minify_svg(&format!("{header}</svg>"));
+            let root = svg.lines().next().unwrap();
+            assert_eq!(
+                extract_attr(root, "viewBox"),
+                format!("0 0 {width} {height}")
+            );
+            assert_eq!(extract_attr(root, "width"), width.to_string());
+            assert_eq!(extract_attr(root, "height"), height.to_string());
+            assert_eq!(extract_attr(root, "style"), "max-width:100%;height:auto");
+        }
+    }
 
     #[test]
     fn test_merge_keeps_intervening_wide_rects() {
