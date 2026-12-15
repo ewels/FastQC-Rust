@@ -95,14 +95,19 @@ fn minify_svg(svg: &str) -> String {
             continue;
         }
 
-        // Without a viewBox, a narrower viewport clips the drawing instead of
-        // scaling it. Keep the original width so small charts don't stretch.
+        // max-width alone clips a chart. Give the browser the drawing's
+        // coordinate system so it can scale the contents with the viewport.
         if let Some(attrs) = t.strip_prefix("<svg ") {
-            let width = extract_attr(attrs, "width");
-            let height = extract_attr(attrs, "height");
-            out.push_str(&format!(
-                r#"<svg style="max-width:100%;height:auto" viewBox="0 0 {width} {height}" {attrs}"#
-            ));
+            out.push_str("<svg ");
+            if !attrs.contains("viewBox=") {
+                if let (Ok(width), Ok(height)) = (
+                    extract_attr(t, " width").parse::<u32>(),
+                    extract_attr(t, " height").parse::<u32>(),
+                ) {
+                    out.push_str(&format!(r#"viewBox="0 0 {width} {height}" "#));
+                }
+            }
+            out.push_str(attrs);
             out.push('\n');
             out.push_str(
                 "<style>\
@@ -479,8 +484,14 @@ mod tests {
             );
             assert_eq!(extract_attr(root, "width"), width.to_string());
             assert_eq!(extract_attr(root, "height"), height.to_string());
-            assert_eq!(extract_attr(root, "style"), "max-width:100%;height:auto");
         }
+    }
+
+    #[test]
+    fn test_inline_chart_preserves_custom_viewbox() {
+        let svg = minify_svg("<svg width=\"800\" height=\"600\" viewBox=\"10 20 40 30\">\n</svg>");
+        assert_eq!(svg.matches("viewBox=").count(), 1);
+        assert_eq!(extract_attr(&svg, "viewBox"), "10 20 40 30");
     }
 
     #[test]

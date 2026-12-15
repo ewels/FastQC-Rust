@@ -230,6 +230,44 @@ tr:nth-child(even) td {
   border-bottom: none;
 }
 
+/* INLINE CHARTS */
+
+.chart-zoom {
+  display: none;
+}
+
+.module-content > p > svg {
+  max-width: 100%;
+  height: auto;
+}
+
+@media screen {
+  /* Only offer zoom when the module actually produced a chart. */
+  .chart-zoom:has(+ .module-content > p > svg) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2rem;
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+
+  .chart-zoom:has(:checked) + .module-content {
+    overflow-x: auto;
+  }
+
+  .chart-zoom:has(:checked) + .module-content > p {
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  /* Show wide charts at their native width and enlarge charts that already fit. */
+  .chart-zoom:has(:checked) + .module-content > p > svg {
+    max-width: none;
+    min-width: 150%;
+  }
+}
+
 /* HELP TOGGLE FUNCTIONALITY */
 
 /* Hide the checkbox */
@@ -420,6 +458,10 @@ tr:nth-child(even) td {
 /* PRINT STYLES */
 
 @media print {
+  .module-content:focus {
+    outline: none;
+  }
+
   img {
     max-width: 100% !important;
     page-break-inside: avoid;
