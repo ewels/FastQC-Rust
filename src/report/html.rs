@@ -13,7 +13,7 @@ use chrono::Local;
 
 use crate::config::TemplateName;
 use crate::modules::QCModule;
-use crate::report::charts::png_to_data_uri;
+use crate::report::charts::{png_to_data_uri, xml_escape};
 
 /// Generate the complete HTML report as a String.
 ///
@@ -68,10 +68,27 @@ pub fn write_chart(
 /// The SVG is minified to reduce file size.
 pub fn write_chart_svg(
     module: &(impl crate::modules::QCModule + ?Sized),
+    id: &str,
     w: &mut dyn Write,
 ) -> io::Result<()> {
     if let Some(svg) = module.generate_chart_svg() {
-        write!(w, "<p>{}</p>", minify_svg(&svg))?;
+        // The lightbox CSS needs the native size so it never shows the chart smaller than 100%.
+        let (vw, vh) = (extract_attr(&svg, " width"), extract_attr(&svg, " height"));
+        let alt = xml_escape(module.chart_alt_text().unwrap_or_default());
+        let svg = minify_svg(&svg, id);
+        // The lightbox references the inline chart with <use> instead of embedding a second copy.
+        // It fills the screen so a click outside the chart closes it without reaching the page.
+        write!(
+            w,
+            "<p><button type=\"button\" class=\"chart-open\" popovertarget=\"{id}-lightbox\" \
+             aria-label=\"Enlarge chart: {alt}\">{svg}</button></p>\n\
+             <div id=\"{id}-lightbox\" class=\"lightbox\" popover>\
+             <button type=\"button\" class=\"lightbox-backdrop\" popovertarget=\"{id}-lightbox\" tabindex=\"-1\" aria-hidden=\"true\"></button>\
+             <button type=\"button\" class=\"lightbox-close\" popovertarget=\"{id}-lightbox\" aria-label=\"Close\">&times;</button>\
+             <div class=\"lightbox-panel\">\
+             <svg viewBox=\"0 0 {vw} {vh}\" style=\"--w:{vw};--h:{vh}\" role=\"img\" aria-label=\"{alt}\"><use href=\"#{id}\"/></svg>\
+             </div></div>"
+        )?;
     }
     Ok(())
 }
@@ -85,7 +102,7 @@ pub fn write_chart_svg(
 /// - Shorten fill/stroke style attributes
 /// - Merge consecutive same-colour `<line>` segments into `<polyline>` elements
 /// - Run-length merge consecutive same-colour `<rect>` elements in heatmaps
-fn minify_svg(svg: &str) -> String {
+fn minify_svg(svg: &str, id: &str) -> String {
     let mut out = String::with_capacity(svg.len());
 
     // Collect non-declaration lines and apply text replacements
@@ -95,9 +112,13 @@ fn minify_svg(svg: &str) -> String {
             continue;
         }
 
-        // Inject CSS and max-width into the <svg> tag
-        if t.starts_with("<svg ") {
-            out.push_str(&t.replacen("<svg ", "<svg style=\"max-width:100%\" ", 1));
+        // viewBox lets the chart scale with its container.
+        if let Some(attrs) = t.strip_prefix("<svg ") {
+            let (width, height) = (extract_attr(t, " width"), extract_attr(t, " height"));
+            out.push_str(&format!(
+                r#"<svg id="{id}" viewBox="0 0 {width} {height}" "#
+            ));
+            out.push_str(attrs);
             out.push('\n');
             out.push_str(
                 "<style>\
@@ -461,6 +482,13 @@ pub fn format_java_date(dt: &chrono::DateTime<Local>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_inline_charts_scale_to_fit() {
+        let header = crate::report::charts::svg_header(1500.0, 500.0);
+        let svg = minify_svg(&format!("{header}</svg>"), "c");
+        assert_eq!(extract_attr(&svg, "viewBox"), "0 0 1500 500");
+    }
 
     #[test]
     fn test_merge_keeps_intervening_wide_rects() {
