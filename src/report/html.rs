@@ -115,7 +115,9 @@ fn minify_svg(svg: &str, id: &str) -> String {
         // viewBox lets the chart scale with its container.
         if let Some(attrs) = t.strip_prefix("<svg ") {
             let (width, height) = (extract_attr(t, " width"), extract_attr(t, " height"));
-            out.push_str(&format!(r#"<svg id="{id}" viewBox="0 0 {width} {height}" "#));
+            out.push_str(&format!(
+                r#"<svg id="{id}" viewBox="0 0 {width} {height}" "#
+            ));
             out.push_str(attrs);
             out.push('\n');
             out.push_str(
