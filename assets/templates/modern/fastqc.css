@@ -232,40 +232,76 @@ tr:nth-child(even) td {
 
 /* INLINE CHARTS */
 
-.chart-zoom {
-  display: none;
+.chart-open {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
 }
 
-.module-content > p > svg {
+.chart-open svg {
+  display: block;
   max-width: 100%;
   height: auto;
 }
 
-@media screen {
-  /* Only offer zoom when the module actually produced a chart. */
-  .chart-zoom:has(+ .module-content > p > svg) {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    min-height: 2rem;
-    font-size: 0.875rem;
-    cursor: pointer;
-  }
+.lightbox {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 3rem 0.5rem 1rem;
+  border: 0;
+  background: rgb(0 0 0 / 0.75);
+}
 
-  .chart-zoom:has(:checked) + .module-content {
-    overflow-x: auto;
-  }
+.lightbox:popover-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
-  .chart-zoom:has(:checked) + .module-content > p {
-    width: fit-content;
-    max-width: 100%;
-  }
+.lightbox-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-out;
+}
 
-  /* Show wide charts at their native width and enlarge charts that already fit. */
-  .chart-zoom:has(:checked) + .module-content > p > svg {
-    max-width: none;
-    min-width: 150%;
-  }
+.lightbox-close {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  color: #FFF;
+  font-size: 2.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lightbox-panel {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  padding: 1rem;
+  border-radius: 8px;
+  background: #FFF;
+}
+
+/* As large as fits the screen, but never smaller than the chart's native size: scroll instead. */
+.lightbox-panel svg {
+  display: block;
+  width: max(calc(var(--w) * 1px), min(100vw - 3rem, (100vh - 6rem) * var(--w) / var(--h)));
+  height: auto;
 }
 
 /* HELP TOGGLE FUNCTIONALITY */
@@ -458,10 +494,6 @@ tr:nth-child(even) td {
 /* PRINT STYLES */
 
 @media print {
-  .module-content:focus {
-    outline: none;
-  }
-
   img {
     max-width: 100% !important;
     page-break-inside: avoid;

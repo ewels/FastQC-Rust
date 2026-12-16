@@ -87,7 +87,7 @@ impl ReportTemplate for ModernTemplate {
             // Render module content — use inline SVG for charts instead of PNG
             let mut module_buf = Vec::new();
             if module.chart_alt_text().is_some() {
-                write_chart_svg(module.as_ref(), &mut module_buf)?;
+                write_chart_svg(module.as_ref(), &format!("chart-M{i}"), &mut module_buf)?;
             } else {
                 let mut text_buf = Vec::new();
                 module.write_text_report(&mut text_buf)?;

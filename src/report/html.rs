@@ -68,10 +68,32 @@ pub fn write_chart(
 /// The SVG is minified to reduce file size.
 pub fn write_chart_svg(
     module: &(impl crate::modules::QCModule + ?Sized),
+    id: &str,
     w: &mut dyn Write,
 ) -> io::Result<()> {
     if let Some(svg) = module.generate_chart_svg() {
-        write!(w, "<p>{}</p>", minify_svg(&svg))?;
+        let svg = minify_svg(&svg).replacen("<svg ", &format!("<svg id=\"{id}\" "), 1);
+        let view_box = extract_attr(&svg, "viewBox");
+        // The lightbox CSS needs the native size so it never shows the chart smaller than 100%.
+        let size = match view_box.split(' ').collect::<Vec<_>>()[..] {
+            [_, _, vw, vh] => format!(" style=\"--w:{vw};--h:{vh}\""),
+            _ => String::new(),
+        };
+        let alt = module.chart_alt_text().unwrap_or_default();
+        let hide = format!("popovertarget=\"{id}-lightbox\" popovertargetaction=\"hide\"");
+        // The lightbox references the inline chart with <use> instead of embedding a second copy.
+        // It fills the screen so a click outside the chart closes it without reaching the page.
+        write!(
+            w,
+            "<p><button type=\"button\" class=\"chart-open\" popovertarget=\"{id}-lightbox\" \
+             aria-label=\"Enlarge chart: {alt}\">{svg}</button></p>\n\
+             <div id=\"{id}-lightbox\" class=\"lightbox\" popover>\
+             <button type=\"button\" class=\"lightbox-backdrop\" {hide} tabindex=\"-1\" aria-hidden=\"true\"></button>\
+             <button type=\"button\" class=\"lightbox-close\" {hide} aria-label=\"Close\">&times;</button>\
+             <div class=\"lightbox-panel\">\
+             <svg viewBox=\"{view_box}\"{size} role=\"img\" aria-label=\"{alt}\"><use href=\"#{id}\"/></svg>\
+             </div></div>"
+        )?;
     }
     Ok(())
 }
