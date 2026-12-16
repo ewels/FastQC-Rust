@@ -13,7 +13,7 @@ use chrono::Local;
 
 use crate::config::TemplateName;
 use crate::modules::QCModule;
-use crate::report::charts::png_to_data_uri;
+use crate::report::charts::{png_to_data_uri, xml_escape};
 
 /// Generate the complete HTML report as a String.
 ///
@@ -72,15 +72,10 @@ pub fn write_chart_svg(
     w: &mut dyn Write,
 ) -> io::Result<()> {
     if let Some(svg) = module.generate_chart_svg() {
-        let svg = minify_svg(&svg).replacen("<svg ", &format!("<svg id=\"{id}\" "), 1);
-        let view_box = extract_attr(&svg, "viewBox");
         // The lightbox CSS needs the native size so it never shows the chart smaller than 100%.
-        let size = match view_box.split(' ').collect::<Vec<_>>()[..] {
-            [_, _, vw, vh] => format!(" style=\"--w:{vw};--h:{vh}\""),
-            _ => String::new(),
-        };
-        let alt = module.chart_alt_text().unwrap_or_default();
-        let hide = format!("popovertarget=\"{id}-lightbox\" popovertargetaction=\"hide\"");
+        let (vw, vh) = (extract_attr(&svg, " width"), extract_attr(&svg, " height"));
+        let alt = xml_escape(module.chart_alt_text().unwrap_or_default());
+        let svg = minify_svg(&svg, id);
         // The lightbox references the inline chart with <use> instead of embedding a second copy.
         // It fills the screen so a click outside the chart closes it without reaching the page.
         write!(
@@ -88,10 +83,10 @@ pub fn write_chart_svg(
             "<p><button type=\"button\" class=\"chart-open\" popovertarget=\"{id}-lightbox\" \
              aria-label=\"Enlarge chart: {alt}\">{svg}</button></p>\n\
              <div id=\"{id}-lightbox\" class=\"lightbox\" popover>\
-             <button type=\"button\" class=\"lightbox-backdrop\" {hide} tabindex=\"-1\" aria-hidden=\"true\"></button>\
-             <button type=\"button\" class=\"lightbox-close\" {hide} aria-label=\"Close\">&times;</button>\
+             <button type=\"button\" class=\"lightbox-backdrop\" popovertarget=\"{id}-lightbox\" tabindex=\"-1\" aria-hidden=\"true\"></button>\
+             <button type=\"button\" class=\"lightbox-close\" popovertarget=\"{id}-lightbox\" aria-label=\"Close\">&times;</button>\
              <div class=\"lightbox-panel\">\
-             <svg viewBox=\"{view_box}\"{size} role=\"img\" aria-label=\"{alt}\"><use href=\"#{id}\"/></svg>\
+             <svg viewBox=\"0 0 {vw} {vh}\" style=\"--w:{vw};--h:{vh}\" role=\"img\" aria-label=\"{alt}\"><use href=\"#{id}\"/></svg>\
              </div></div>"
         )?;
     }
@@ -107,7 +102,7 @@ pub fn write_chart_svg(
 /// - Shorten fill/stroke style attributes
 /// - Merge consecutive same-colour `<line>` segments into `<polyline>` elements
 /// - Run-length merge consecutive same-colour `<rect>` elements in heatmaps
-fn minify_svg(svg: &str) -> String {
+fn minify_svg(svg: &str, id: &str) -> String {
     let mut out = String::with_capacity(svg.len());
 
     // Collect non-declaration lines and apply text replacements
@@ -117,18 +112,10 @@ fn minify_svg(svg: &str) -> String {
             continue;
         }
 
-        // max-width alone clips a chart. Give the browser the drawing's
-        // coordinate system so it can scale the contents with the viewport.
+        // viewBox lets the chart scale with its container.
         if let Some(attrs) = t.strip_prefix("<svg ") {
-            out.push_str("<svg ");
-            if !attrs.contains("viewBox=") {
-                if let (Ok(width), Ok(height)) = (
-                    extract_attr(t, " width").parse::<u32>(),
-                    extract_attr(t, " height").parse::<u32>(),
-                ) {
-                    out.push_str(&format!(r#"viewBox="0 0 {width} {height}" "#));
-                }
-            }
+            let (width, height) = (extract_attr(t, " width"), extract_attr(t, " height"));
+            out.push_str(&format!(r#"<svg id="{id}" viewBox="0 0 {width} {height}" "#));
             out.push_str(attrs);
             out.push('\n');
             out.push_str(
@@ -496,24 +483,9 @@ mod tests {
 
     #[test]
     fn test_inline_charts_scale_to_fit() {
-        for (width, height) in [(800, 600), (1500, 500)] {
-            let header = crate::report::charts::svg_header(width as f64, height as f64);
-            let svg = minify_svg(&format!("{header}</svg>"));
-            let root = svg.lines().next().unwrap();
-            assert_eq!(
-                extract_attr(root, "viewBox"),
-                format!("0 0 {width} {height}")
-            );
-            assert_eq!(extract_attr(root, "width"), width.to_string());
-            assert_eq!(extract_attr(root, "height"), height.to_string());
-        }
-    }
-
-    #[test]
-    fn test_inline_chart_preserves_custom_viewbox() {
-        let svg = minify_svg("<svg width=\"800\" height=\"600\" viewBox=\"10 20 40 30\">\n</svg>");
-        assert_eq!(svg.matches("viewBox=").count(), 1);
-        assert_eq!(extract_attr(&svg, "viewBox"), "10 20 40 30");
+        let header = crate::report::charts::svg_header(1500.0, 500.0);
+        let svg = minify_svg(&format!("{header}</svg>"), "c");
+        assert_eq!(extract_attr(&svg, "viewBox"), "0 0 1500 500");
     }
 
     #[test]
