@@ -491,6 +491,10 @@ tr:nth-child(even) td {
 /* PRINT STYLES */
 
 @media print {
+  .lightbox:popover-open {
+    display: none;
+  }
+
   img {
     max-width: 100% !important;
     page-break-inside: avoid;
